@@ -14,11 +14,14 @@ enum SelectionArea {
         case .rectangle(let rect): return rect
         case .freehand(let points):
             guard let first = points.first else { return .null }
-            let xs = points.map(\.x)
-            let ys = points.map(\.y)
-            return CGRect(x: xs.min() ?? first.x, y: ys.min() ?? first.y,
-                          width: (xs.max() ?? first.x) - (xs.min() ?? first.x),
-                          height: (ys.max() ?? first.y) - (ys.min() ?? first.y))
+            var minX = first.x, maxX = first.x, minY = first.y, maxY = first.y
+            for point in points.dropFirst() {
+                if point.x < minX { minX = point.x }
+                if point.x > maxX { maxX = point.x }
+                if point.y < minY { minY = point.y }
+                if point.y > maxY { maxY = point.y }
+            }
+            return CGRect(x: minX, y: minY, width: maxX - minX, height: maxY - minY)
         }
     }
 }
@@ -29,6 +32,7 @@ final class SelectionOverlay {
     var onCancel: (() -> Void)?
     private var windows: [NSWindow] = []
     private var finished = false
+    private var didPushCursor = false
     private let mode: SelectionMode
     private let translate: Bool
 
@@ -38,11 +42,15 @@ final class SelectionOverlay {
     }
 
     func show() {
+        close()
         finished = false
         NSApp.activate(ignoringOtherApps: true)
+        let mouseLocation = NSEvent.mouseLocation
         for screen in NSScreen.screens {
-            let window = SelectionWindow(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false, screen: screen)
-            window.level = .floating
+            let window = SelectionWindow(contentRect: CGRect(origin: .zero, size: screen.frame.size),
+                                         styleMask: .borderless, backing: .buffered, defer: false, screen: screen)
+            window.setFrame(screen.frame, display: false)
+            window.level = .screenSaver
             window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
             window.isOpaque = false
             window.backgroundColor = .clear
@@ -74,25 +82,32 @@ final class SelectionOverlay {
             }
             window.contentView = view
             window.makeFirstResponder(view)
-            let mousePoint = view.convert(window.convertPoint(fromScreen: NSEvent.mouseLocation), from: nil)
+            let mousePoint = view.convert(window.convertPoint(fromScreen: mouseLocation), from: nil)
             if view.bounds.contains(mousePoint) { view.pointerLocation = mousePoint }
             view.needsDisplay = true
             windows.append(window)
             window.orderFrontRegardless()
         }
-        if let first = windows.first {
-            first.makeKeyAndOrderFront(nil)
-            if let view = first.contentView { first.makeFirstResponder(view) }
+        if let activeWindow = windows.first(where: { $0.frame.contains(mouseLocation) }) ?? windows.first {
+            activeWindow.makeKeyAndOrderFront(nil)
+            if let view = activeWindow.contentView { activeWindow.makeFirstResponder(view) }
         }
-        NSCursor.crosshair.push()
-        NSCursor.crosshair.set()
+        if !windows.isEmpty, !didPushCursor {
+            NSCursor.crosshair.push()
+            NSCursor.crosshair.set()
+            didPushCursor = true
+        }
     }
 
     func close() {
-        guard !windows.isEmpty else { return }
-        windows.forEach { $0.orderOut(nil) }
-        windows.removeAll()
-        NSCursor.pop()
+        if !windows.isEmpty {
+            windows.forEach { $0.orderOut(nil) }
+            windows.removeAll()
+        }
+        if didPushCursor {
+            NSCursor.pop()
+            didPushCursor = false
+        }
     }
 }
 
@@ -113,9 +128,11 @@ private final class SelectionView: NSView {
     private var startPoint: CGPoint?
     private var currentPoint: CGPoint?
     private var freehandPoints: [CGPoint] = []
+    private var lastSelectionDirtyRect: CGRect?
     private var pointerTrackingArea: NSTrackingArea?
     private let mode: SelectionMode
     private let hintText: NSAttributedString
+    private let hintSize: CGSize
 
     init(frame: CGRect, mode: SelectionMode, translate: Bool) {
         self.mode = mode
@@ -141,6 +158,7 @@ private final class SelectionView: NSView {
             attributes: [.font: NSFont.systemFont(ofSize: 12, weight: .medium), .foregroundColor: NSColor.white]
         ))
         hintText = hint
+        hintSize = hint.size()
         super.init(frame: frame)
     }
 
@@ -189,8 +207,8 @@ private final class SelectionView: NSView {
     }
 
     private func drawIdleHint() {
-        guard startPoint == nil else { return }
-        drawHint(near: pointerLocation ?? CGPoint(x: bounds.midX, y: bounds.midY))
+        guard startPoint == nil, let pointerLocation else { return }
+        drawHint(near: pointerLocation)
     }
 
     private func drawHint(near point: CGPoint) {
@@ -201,19 +219,22 @@ private final class SelectionView: NSView {
         NSColor.white.withAlphaComponent(0.20).setStroke()
         pill.lineWidth = 1
         pill.stroke()
-        hintText.draw(at: CGPoint(x: pillRect.minX + 10, y: pillRect.minY + (pillRect.height - hintText.size().height) / 2))
+        hintText.draw(at: CGPoint(x: pillRect.minX + 10, y: pillRect.minY + (pillRect.height - hintSize.height) / 2))
     }
 
     private func hintRect(near point: CGPoint) -> CGRect {
-        let width = hintText.size().width + 20
+        let width = hintSize.width + 20
         let height: CGFloat = 28
         let preferredX = point.x + 18 + width + 12 <= bounds.maxX ? point.x + 18 : point.x - width - 18
         let x = min(max(12, preferredX), max(12, bounds.maxX - width - 12))
-        let y = point.y >= height + 22 ? point.y - height - 14 : point.y + 18
+        let preferredY = point.y >= height + 22 ? point.y - height - 14 : point.y + 18
+        let y = min(max(12, preferredY), max(12, bounds.maxY - height - 12))
         return CGRect(x: x, y: y, width: width, height: height)
     }
 
     override func mouseEntered(with event: NSEvent) {
+        window?.makeKey()
+        window?.makeFirstResponder(self)
         pointerLocation = convert(event.locationInWindow, from: nil)
     }
 
@@ -226,46 +247,90 @@ private final class SelectionView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
-        let point = convert(event.locationInWindow, from: nil)
+        let point = clampedToBounds(convert(event.locationInWindow, from: nil))
+        if let pointerLocation {
+            setNeedsDisplay(hintRect(near: pointerLocation).insetBy(dx: -3, dy: -3))
+        }
         startPoint = point
         currentPoint = point
         freehandPoints = mode == .freehand ? [point] : []
-        needsDisplay = true
+        lastSelectionDirtyRect = CGRect(origin: point, size: .zero).insetBy(dx: -4, dy: -4)
+        if let dirty = lastSelectionDirtyRect { setNeedsDisplay(dirty) }
     }
 
     override func mouseDragged(with event: NSEvent) {
-        currentPoint = convert(event.locationInWindow, from: nil)
-        if mode == .freehand, let currentPoint, bounds.contains(currentPoint),
-           let last = freehandPoints.last, hypot(currentPoint.x - last.x, currentPoint.y - last.y) >= 2 {
-            freehandPoints.append(currentPoint)
+        guard startPoint != nil else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        currentPoint = point
+        if mode == .freehand {
+            let clamped = clampedToBounds(point)
+            if let last = freehandPoints.last, hypot(clamped.x - last.x, clamped.y - last.y) >= 2 {
+                freehandPoints.append(clamped)
+            }
         }
-        needsDisplay = true
+        invalidateSelectionRect()
     }
 
     override func mouseUp(with event: NSEvent) {
-        currentPoint = convert(event.locationInWindow, from: nil)
+        guard startPoint != nil else { return }
+        let point = convert(event.locationInWindow, from: nil)
+        currentPoint = point
         if mode == .freehand {
-            if let currentPoint, bounds.contains(currentPoint) { freehandPoints.append(currentPoint) }
+            let clamped = clampedToBounds(point)
+            if let last = freehandPoints.last, last != clamped {
+                freehandPoints.append(clamped)
+            }
             let area = SelectionArea.freehand(freehandPoints)
             guard freehandPoints.count >= 3, area.bounds.width >= 4, area.bounds.height >= 4 else {
-                resetSelection()
+                resetSelection(pointerAt: point)
                 return
             }
             onSelection?(area)
             return
         }
         guard let rect = selectionRect, rect.width >= 4, rect.height >= 4 else {
-            resetSelection()
+            resetSelection(pointerAt: point)
             return
         }
         onSelection?(.rectangle(rect))
     }
 
-    private func resetSelection() {
+    private func clampedToBounds(_ point: CGPoint) -> CGPoint {
+        CGPoint(x: min(max(bounds.minX, point.x), bounds.maxX),
+                y: min(max(bounds.minY, point.y), bounds.maxY))
+    }
+
+    private func invalidateSelectionRect() {
+        let currentRect: CGRect?
+        if mode == .freehand {
+            let areaBounds = SelectionArea.freehand(freehandPoints).bounds
+            currentRect = areaBounds.isNull ? nil : areaBounds.insetBy(dx: -4, dy: -4)
+        } else {
+            currentRect = selectionRect?.insetBy(dx: -4, dy: -4)
+        }
+        let dirty: CGRect?
+        switch (lastSelectionDirtyRect, currentRect) {
+        case let (prev?, curr?): dirty = prev.union(curr)
+        case let (prev?, nil): dirty = prev
+        case let (nil, curr?): dirty = curr
+        case (nil, nil): dirty = nil
+        }
+        lastSelectionDirtyRect = currentRect
+        if let dirty { setNeedsDisplay(dirty) }
+    }
+
+    private func resetSelection(pointerAt point: CGPoint? = nil) {
+        let oldDirty = lastSelectionDirtyRect
         startPoint = nil
         currentPoint = nil
         freehandPoints = []
-        needsDisplay = true
+        lastSelectionDirtyRect = nil
+        if let oldDirty { setNeedsDisplay(oldDirty) }
+        if let point {
+            pointerLocation = bounds.contains(point) ? point : nil
+        } else if let pointerLocation {
+            setNeedsDisplay(hintRect(near: pointerLocation).insetBy(dx: -3, dy: -3))
+        }
     }
 
     override func keyDown(with event: NSEvent) {

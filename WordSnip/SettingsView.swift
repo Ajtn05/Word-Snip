@@ -41,21 +41,17 @@ final class SettingsModel: ObservableObject {
            let saved = try? JSONDecoder().decode(CaptureShortcut.self, from: data) {
             freehandShortcut = saved
         } else {
-            freehandShortcut = initialShortcut == .defaultFreehand ? .alternateFreehand : .defaultFreehand
+            freehandShortcut = initialShortcut.matches(.defaultFreehand) ? .alternateFreehand : .defaultFreehand
         }
         showMenuBarIcon = UserDefaults.standard.object(forKey: "showMenuBarIcon") as? Bool ?? true
         singleLineText = UserDefaults.standard.bool(forKey: "singleLineText")
         collapseOCRSpaces = UserDefaults.standard.bool(forKey: "collapseOCRSpaces")
         UserDefaults.standard.removeObject(forKey: "translateSelectedText")
-        if #available(macOS 15.0, *) {
-            if let saved = UserDefaults.standard.string(forKey: "translationTargetLanguage"), !saved.isEmpty {
-                translationTargetLanguage = saved
-            } else {
-                translationTargetLanguage = "en"
-            }
+        if #available(macOS 15.0, *),
+           let saved = UserDefaults.standard.string(forKey: "translationTargetLanguage"), !saved.isEmpty {
+            translationTargetLanguage = Locale.Language(identifier: saved).minimalIdentifier
         } else {
             translationTargetLanguage = "en"
-            UserDefaults.standard.removeObject(forKey: "translateSelectedText")
         }
         if let raw = UserDefaults.standard.string(forKey: "qrCodeBehavior"),
            let saved = QRCodeBehavior(rawValue: raw) {
@@ -149,9 +145,16 @@ final class SettingsModel: ObservableObject {
 
     @discardableResult
     func setTranslationShortcut(_ value: CaptureShortcut) -> Bool {
-        guard !value.isSettingsShortcut, let data = try? JSONEncoder().encode(value),
-              onTranslationShortcutChange?(value) == true else {
-            message = "That shortcut is unavailable. Choose a different combination."
+        guard !value.isSettingsShortcut else {
+            message = "⌃⌥, is reserved for opening Settings. Choose another shortcut."
+            return false
+        }
+        guard let data = try? JSONEncoder().encode(value) else {
+            message = "Could not save the shortcut. Try again."
+            return false
+        }
+        guard onTranslationShortcutChange?(value) == true else {
+            message = "That shortcut is already in use. Try another combination."
             return false
         }
         translationShortcut = value
@@ -161,13 +164,18 @@ final class SettingsModel: ObservableObject {
     }
 
     func setTranslationTargetLanguage(_ value: String) {
-        translationTargetLanguage = value
-        UserDefaults.standard.set(value, forKey: "translationTargetLanguage")
+        let normalized = Locale.Language(identifier: value).minimalIdentifier
+        translationTargetLanguage = normalized
+        UserDefaults.standard.set(normalized, forKey: "translationTargetLanguage")
     }
 
     func setQRCodeBehavior(_ value: QRCodeBehavior) {
         qrCodeBehavior = value
         UserDefaults.standard.set(value.rawValue, forKey: "qrCodeBehavior")
+    }
+
+    func refreshLaunchAtLogin() {
+        launchAtLogin = SMAppService.mainApp.status == .enabled
     }
 
     func setLaunchAtLogin(_ value: Bool) {
@@ -194,7 +202,7 @@ struct SettingsView: View {
     var onFreehandCapture: () -> Void
     var onTranslate: () -> Void
     var onRecordingChange: (Bool) -> Void
-    @State private var translationLanguages: [Locale.Language] = []
+    @State private var translationLanguageItems: [(id: String, name: String)] = []
 
     var body: some View {
         ScrollView {
@@ -276,7 +284,7 @@ struct SettingsView: View {
                                 .buttonStyle(.plain)
                                 .font(SettingsFont.demi(11))
                                 .foregroundStyle(.secondary)
-                                .disabled(model.shortcut == .default)
+                                .disabled(model.shortcut.matches(.default))
                             Button("Reset freehand") {
                                 NSApp.keyWindow?.makeFirstResponder(nil)
                                 model.setFreehandShortcut(.defaultFreehand)
@@ -284,7 +292,7 @@ struct SettingsView: View {
                                 .buttonStyle(.plain)
                                 .font(SettingsFont.demi(11))
                                 .foregroundStyle(.secondary)
-                                .disabled(model.freehandShortcut == .defaultFreehand)
+                                .disabled(model.freehandShortcut.matches(.defaultFreehand))
                         }
                         .padding(.vertical, 11)
                     }
@@ -397,6 +405,7 @@ struct SettingsView: View {
                             }
                             Spacer(minLength: 8)
                             ShortcutRecorder(shortcut: model.translationShortcut, accessibilityLabel: "Translation shortcut",
+                                isEnabled: translationAvailable,
                                 onShortcut: { model.setTranslationShortcut($0) },
                                 onInvalid: { model.rejectShortcut() },
                                 onRecordingChange: { recording in
@@ -429,8 +438,8 @@ struct SettingsView: View {
                                 get: { model.translationTargetLanguage },
                                 set: { model.setTranslationTargetLanguage($0) }
                             )) {
-                                ForEach(translationLanguageOptions, id: \.self) { language in
-                                    Text(translationLanguageName(language)).tag(language.minimalIdentifier)
+                                ForEach(displayedTranslationLanguages, id: \.id) { language in
+                                    Text(language.name).tag(language.id)
                                 }
                             }
                             .labelsHidden()
@@ -510,7 +519,8 @@ struct SettingsView: View {
             .padding(.top, 25)
         }
         .task { await loadTranslationLanguages() }
-        .frame(width: Self.windowSize.width, height: Self.windowSize.height)
+        .frame(minWidth: 500, idealWidth: Self.windowSize.width, maxWidth: Self.windowSize.width,
+               minHeight: 520, idealHeight: Self.windowSize.height, maxHeight: .infinity)
         .background(Color(nsColor: .windowBackgroundColor).ignoresSafeArea())
     }
 
@@ -519,16 +529,19 @@ struct SettingsView: View {
         return false
     }
 
-    private var translationLanguageOptions: [Locale.Language] {
-        var languages = translationLanguages
-        let current = Locale.Language(identifier: model.translationTargetLanguage)
-        if !languages.contains(current) { languages.append(current) }
-        if languages.isEmpty { languages = [Locale.Language(identifier: "en")] }
-        return languages.sorted { translationLanguageName($0).localizedStandardCompare(translationLanguageName($1)) == .orderedAscending }
-    }
-
-    private func translationLanguageName(_ language: Locale.Language) -> String {
-        Locale.current.localizedString(forIdentifier: language.minimalIdentifier) ?? language.minimalIdentifier
+    private var displayedTranslationLanguages: [(id: String, name: String)] {
+        if !translationLanguageItems.isEmpty {
+            if translationLanguageItems.contains(where: { $0.id == model.translationTargetLanguage }) {
+                return translationLanguageItems
+            }
+            let currentID = model.translationTargetLanguage
+            let currentName = Locale.current.localizedString(forIdentifier: currentID) ?? currentID
+            return (translationLanguageItems + [(id: currentID, name: currentName)])
+                .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        }
+        let currentID = model.translationTargetLanguage.isEmpty ? "en" : model.translationTargetLanguage
+        let currentName = Locale.current.localizedString(forIdentifier: currentID) ?? currentID
+        return [(id: currentID, name: currentName)]
     }
 
     private func sectionLabel(_ title: String) -> some View {
@@ -577,9 +590,12 @@ struct SettingsView: View {
 extension SettingsView {
     private func loadTranslationLanguages() async {
         if #available(macOS 15.0, *) {
-            let availability = LanguageAvailability()
-            let languages = await availability.supportedLanguages
-            await MainActor.run { translationLanguages = languages }
+            let languages = await TranslationLanguageCatalog.shared.supportedLanguages()
+            let target = Locale.Language(identifier: model.translationTargetLanguage.isEmpty ? "en" : model.translationTargetLanguage)
+            let options = TranslationLanguageCatalog.options(from: languages, including: target)
+            await MainActor.run {
+                translationLanguageItems = options.map { (id: $0.id, name: $0.displayName) }
+            }
         }
     }
 }
@@ -592,6 +608,7 @@ private enum SettingsFont {
 private struct ShortcutRecorder: NSViewRepresentable {
     let shortcut: CaptureShortcut
     let accessibilityLabel: String
+    var isEnabled: Bool = true
     let onShortcut: (CaptureShortcut) -> Bool
     let onInvalid: () -> Void
     let onRecordingChange: (Bool) -> Void
@@ -606,15 +623,26 @@ private struct ShortcutRecorder: NSViewRepresentable {
 
     func updateNSView(_ view: ShortcutRecorderControl, context: Context) {
         view.shortcut = shortcut
+        view.isControlEnabled = isEnabled
         view.onShortcut = onShortcut
         view.onInvalid = onInvalid
         view.onRecordingChange = onRecordingChange
         view.setAccessibilityValue(shortcut.title)
+        view.setAccessibilityEnabled(isEnabled)
     }
 }
 
 private final class ShortcutRecorderControl: NSView {
     var shortcut: CaptureShortcut = .default { didSet { needsDisplay = true } }
+    var isControlEnabled: Bool = true {
+        didSet {
+            if !isControlEnabled { stopRecording() }
+            if oldValue != isControlEnabled {
+                window?.invalidateCursorRects(for: self)
+                needsDisplay = true
+            }
+        }
+    }
     var onShortcut: ((CaptureShortcut) -> Bool)?
     var onInvalid: (() -> Void)?
     var onRecordingChange: ((Bool) -> Void)?
@@ -622,15 +650,18 @@ private final class ShortcutRecorderControl: NSView {
     private var resignObserver: NSObjectProtocol?
     private var isRecording = false { didSet { needsDisplay = true; onRecordingChange?(isRecording) } }
 
-    override var acceptsFirstResponder: Bool { true }
+    override var acceptsFirstResponder: Bool { isControlEnabled }
 
     override func resetCursorRects() {
-        addCursorRect(bounds, cursor: .pointingHand)
+        if isControlEnabled {
+            addCursorRect(bounds, cursor: .pointingHand)
+        }
     }
 
     override func draw(_ dirtyRect: NSRect) {
         let outline = NSBezierPath(roundedRect: bounds.insetBy(dx: 0.5, dy: 0.5), xRadius: 7, yRadius: 7)
-        (isRecording ? NSColor.labelColor : NSColor.separatorColor).setStroke()
+        let strokeColor: NSColor = !isControlEnabled ? .quaternaryLabelColor : (isRecording ? .labelColor : .separatorColor)
+        strokeColor.setStroke()
         outline.lineWidth = 1
         outline.stroke()
 
@@ -639,7 +670,7 @@ private final class ShortcutRecorderControl: NSView {
         paragraph.lineBreakMode = .byTruncatingTail
         let label = NSAttributedString(string: isRecording ? "Press keys…" : shortcut.title, attributes: [
             .font: NSFont.systemFont(ofSize: 12, weight: .medium),
-            .foregroundColor: NSColor.labelColor,
+            .foregroundColor: isControlEnabled ? NSColor.labelColor : NSColor.disabledControlTextColor,
             .paragraphStyle: paragraph
         ])
         label.draw(in: CGRect(x: 8, y: (bounds.height - 18) / 2, width: bounds.width - 16, height: 18))
@@ -651,6 +682,7 @@ private final class ShortcutRecorderControl: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        guard isControlEnabled else { return }
         if window?.makeFirstResponder(self) == true { beginRecording() }
     }
 

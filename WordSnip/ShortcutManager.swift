@@ -86,7 +86,7 @@ struct CaptureShortcut: Codable, Equatable {
         case kVK_F11: return "F11"
         case kVK_F12: return "F12"
         default:
-            guard let characters = event.charactersIgnoringModifiers,
+            guard let characters = event.characters(byApplyingModifiers: []) ?? event.charactersIgnoringModifiers,
                   characters.unicodeScalars.count == 1,
                   let scalar = characters.unicodeScalars.first,
                   !CharacterSet.controlCharacters.contains(scalar),
@@ -109,6 +109,8 @@ final class ShortcutManager {
     private var currentTranslationShortcut: CaptureShortcut?
     private var settingsHotKey: EventHotKeyRef?
     private var eventHandler: EventHandlerRef?
+    private var isSuspended = false
+    private let signature: OSType = 0x57534E50 // "WSNP"
 
     init() {
         var eventType = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
@@ -119,6 +121,7 @@ final class ShortcutManager {
             let result = GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &hotKeyID)
             guard result == noErr else { return result }
             let manager = Unmanaged<ShortcutManager>.fromOpaque(userData).takeUnretainedValue()
+            guard hotKeyID.signature == manager.signature else { return noErr }
             switch hotKeyID.id {
             case 1: manager.onCapture?()
             case 2: manager.onSettings?()
@@ -129,58 +132,98 @@ final class ShortcutManager {
             return noErr
         }, 1, &eventType, context, &eventHandler)
 
-        // Settings stays reachable even when the menu bar icon is hidden.
-        let settingsID = EventHotKeyID(signature: fourCharCode("WSNP"), id: 2)
-        RegisterEventHotKey(UInt32(kVK_ANSI_Comma), UInt32(controlKey | optionKey), settingsID, GetApplicationEventTarget(), 0, &settingsHotKey)
+        installSettingsHotKey()
     }
 
     deinit {
-        if let captureHotKey { UnregisterEventHotKey(captureHotKey) }
-        if let freehandHotKey { UnregisterEventHotKey(freehandHotKey) }
-        if let translationHotKey { UnregisterEventHotKey(translationHotKey) }
-        if let settingsHotKey { UnregisterEventHotKey(settingsHotKey) }
+        unregisterAllHotKeys()
         if let eventHandler { RemoveEventHandler(eventHandler) }
+    }
+
+    func setSuspended(_ suspended: Bool) {
+        guard suspended != isSuspended else { return }
+        isSuspended = suspended
+        if suspended {
+            unregisterAllHotKeys()
+        } else {
+            installSettingsHotKey()
+            if let currentShortcut { _ = installCapture(currentShortcut) }
+            if let currentFreehandShortcut { _ = installFreehand(currentFreehandShortcut) }
+            if let currentTranslationShortcut { _ = installTranslation(currentTranslationShortcut) }
+        }
+    }
+
+    private func installSettingsHotKey() {
+        guard settingsHotKey == nil else { return }
+        // Settings stays reachable even when the menu bar icon is hidden.
+        let settingsID = EventHotKeyID(signature: signature, id: 2)
+        RegisterEventHotKey(UInt32(kVK_ANSI_Comma), UInt32(controlKey | optionKey), settingsID, GetApplicationEventTarget(), 0, &settingsHotKey)
+    }
+
+    private func unregisterAllHotKeys() {
+        if let captureHotKey { UnregisterEventHotKey(captureHotKey) }
+        captureHotKey = nil
+        if let freehandHotKey { UnregisterEventHotKey(freehandHotKey) }
+        freehandHotKey = nil
+        if let translationHotKey { UnregisterEventHotKey(translationHotKey) }
+        translationHotKey = nil
+        if let settingsHotKey { UnregisterEventHotKey(settingsHotKey) }
+        settingsHotKey = nil
     }
 
     @discardableResult
     func registerCapture(_ shortcut: CaptureShortcut) -> Bool {
         guard !shortcut.isSettingsShortcut, !shortcut.matches(currentFreehandShortcut), !shortcut.matches(currentTranslationShortcut) else { return false }
-        if shortcut == currentShortcut, captureHotKey != nil { return true }
+        if shortcut.matches(currentShortcut) {
+            currentShortcut = shortcut
+            if isSuspended || captureHotKey != nil { return true }
+        }
         let previous = currentShortcut
         if let captureHotKey { UnregisterEventHotKey(captureHotKey) }
         captureHotKey = nil
         if installCapture(shortcut) {
             currentShortcut = shortcut
+            if isSuspended, let captureHotKey {
+                UnregisterEventHotKey(captureHotKey)
+                self.captureHotKey = nil
+            }
             return true
         }
-        if let previous, installCapture(previous) { currentShortcut = previous }
-        else { currentShortcut = nil }
+        if !isSuspended, let previous, installCapture(previous) { currentShortcut = previous }
+        else if !isSuspended { currentShortcut = nil }
         return false
     }
 
     private func installCapture(_ shortcut: CaptureShortcut) -> Bool {
-        let id = EventHotKeyID(signature: fourCharCode("WSNP"), id: 1)
+        let id = EventHotKeyID(signature: signature, id: 1)
         return RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, id, GetApplicationEventTarget(), 0, &captureHotKey) == noErr
     }
 
     @discardableResult
     func registerFreehand(_ shortcut: CaptureShortcut) -> Bool {
         guard !shortcut.isSettingsShortcut, !shortcut.matches(currentShortcut), !shortcut.matches(currentTranslationShortcut) else { return false }
-        if shortcut == currentFreehandShortcut, freehandHotKey != nil { return true }
+        if shortcut.matches(currentFreehandShortcut) {
+            currentFreehandShortcut = shortcut
+            if isSuspended || freehandHotKey != nil { return true }
+        }
         let previous = currentFreehandShortcut
         if let freehandHotKey { UnregisterEventHotKey(freehandHotKey) }
         freehandHotKey = nil
         if installFreehand(shortcut) {
             currentFreehandShortcut = shortcut
+            if isSuspended, let freehandHotKey {
+                UnregisterEventHotKey(freehandHotKey)
+                self.freehandHotKey = nil
+            }
             return true
         }
-        if let previous, installFreehand(previous) { currentFreehandShortcut = previous }
-        else { currentFreehandShortcut = nil }
+        if !isSuspended, let previous, installFreehand(previous) { currentFreehandShortcut = previous }
+        else if !isSuspended { currentFreehandShortcut = nil }
         return false
     }
 
     private func installFreehand(_ shortcut: CaptureShortcut) -> Bool {
-        let id = EventHotKeyID(signature: fourCharCode("WSNP"), id: 3)
+        let id = EventHotKeyID(signature: signature, id: 3)
         return RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, id, GetApplicationEventTarget(), 0, &freehandHotKey) == noErr
     }
 
@@ -188,25 +231,28 @@ final class ShortcutManager {
     func registerTranslation(_ shortcut: CaptureShortcut) -> Bool {
         guard !shortcut.isSettingsShortcut, !shortcut.matches(currentShortcut),
               !shortcut.matches(currentFreehandShortcut) else { return false }
-        if shortcut == currentTranslationShortcut, translationHotKey != nil { return true }
+        if shortcut.matches(currentTranslationShortcut) {
+            currentTranslationShortcut = shortcut
+            if isSuspended || translationHotKey != nil { return true }
+        }
         let previous = currentTranslationShortcut
         if let translationHotKey { UnregisterEventHotKey(translationHotKey) }
         translationHotKey = nil
         if installTranslation(shortcut) {
             currentTranslationShortcut = shortcut
+            if isSuspended, let translationHotKey {
+                UnregisterEventHotKey(translationHotKey)
+                self.translationHotKey = nil
+            }
             return true
         }
-        if let previous, installTranslation(previous) { currentTranslationShortcut = previous }
-        else { currentTranslationShortcut = nil }
+        if !isSuspended, let previous, installTranslation(previous) { currentTranslationShortcut = previous }
+        else if !isSuspended { currentTranslationShortcut = nil }
         return false
     }
 
     private func installTranslation(_ shortcut: CaptureShortcut) -> Bool {
-        let id = EventHotKeyID(signature: fourCharCode("WSNP"), id: 4)
+        let id = EventHotKeyID(signature: signature, id: 4)
         return RegisterEventHotKey(shortcut.keyCode, shortcut.modifiers, id, GetApplicationEventTarget(), 0, &translationHotKey) == noErr
-    }
-
-    private func fourCharCode(_ value: String) -> OSType {
-        value.utf8.reduce(0) { ($0 << 8) | OSType($1) }
     }
 }

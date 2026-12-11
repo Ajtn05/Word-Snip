@@ -13,6 +13,7 @@ final class QRLinkPreviewModel: ObservableObject {
 struct QRLinkPreviewView: View {
     @ObservedObject var model: QRLinkPreviewModel
     let onOpen: (URL) -> Void
+    let onClose: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -40,6 +41,7 @@ struct QRLinkPreviewView: View {
         }
         .padding(20)
         .frame(minWidth: 460, minHeight: 220)
+        .onExitCommand(perform: onClose)
     }
 }
 
@@ -60,9 +62,11 @@ final class QRLinkPreviewController: NSObject, NSWindowDelegate {
         let newModel = QRLinkPreviewModel(url: url)
         self.model = newModel
 
-        let view = QRLinkPreviewView(model: newModel) { [weak self] url in
+        let view = QRLinkPreviewView(model: newModel, onOpen: { [weak self] url in
             self?.onOpen?(url)
-        }
+        }, onClose: { [weak self] in
+            self?.window?.close()
+        })
         let hosting = NSHostingView(rootView: view)
         let window = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 520, height: 240),

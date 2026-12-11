@@ -8,6 +8,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let shortcutManager = ShortcutManager()
     private var statusItem: NSStatusItem?
     private var settingsWindow: NSWindow?
+    private var feedbackPanel: NSPanel?
+    private var feedbackDismissTask: Task<Void, Never>?
+    private var pendingCaptureTask: Task<Void, Never>?
     private lazy var qrLinkPreviewController: QRLinkPreviewController = {
         let controller = QRLinkPreviewController()
         controller.onOpen = { [weak self] url in self?.openScannedURL(url) }
@@ -16,9 +19,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var overlay: SelectionOverlay?
     private var translationOverlayController: Any?
     private var isCapturing = false
+    private var isShowingAlert = false
     private var isRecordingShortcut = false
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installMainMenu()
         shortcutManager.onCapture = { [weak self] in
             guard let self, !self.isRecordingShortcut else { return }
             self.startCapture(mode: .rectangle)
@@ -34,7 +39,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsModel.onTranslationShortcutChange = { [weak self] shortcut in
             self?.shortcutManager.registerTranslation(shortcut) ?? false
         }
-        shortcutManager.onSettings = { [weak self] in self?.showSettings() }
+        shortcutManager.onSettings = { [weak self] in
+            guard let self, !self.isRecordingShortcut else { return }
+            self.showSettings()
+        }
         settingsModel.onShortcutChange = { [weak self] shortcut in
             self?.shortcutManager.registerCapture(shortcut) ?? false
         }
@@ -58,6 +66,43 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             UserDefaults.standard.set(true, forKey: "hasLaunchedBefore")
             showSettings()
         }
+    }
+
+    private func installMainMenu() {
+        let mainMenu = NSMenu()
+
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(withTitle: "Quit Word Snip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        appItem.submenu = appMenu
+        mainMenu.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let editMenu = NSMenu(title: "Edit")
+        editMenu.addItem(withTitle: "Undo", action: Selector(("undo:")), keyEquivalent: "z")
+        let redoItem = NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "Z")
+        redoItem.keyEquivalentModifierMask = [.command, .shift]
+        editMenu.addItem(redoItem)
+        editMenu.addItem(.separator())
+        editMenu.addItem(withTitle: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editItem.submenu = editMenu
+        mainMenu.addItem(editItem)
+
+        let windowItem = NSMenuItem()
+        let windowMenu = NSMenu(title: "Window")
+        windowMenu.addItem(withTitle: "Close", action: #selector(NSWindow.performClose(_:)), keyEquivalent: "w")
+        windowItem.submenu = windowMenu
+        mainMenu.addItem(windowItem)
+
+        NSApp.mainMenu = mainMenu
+    }
+
+    private func setRecordingShortcut(_ recording: Bool) {
+        isRecordingShortcut = recording
+        shortcutManager.setSuspended(recording)
     }
 
     private func configureStatusItem(visible: Bool) {
@@ -84,25 +129,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem = item
     }
 
-    @objc private func captureFromMenu() { scheduleCaptureFromUI(mode: .rectangle) }
-    @objc private func freehandFromMenu() { scheduleCaptureFromUI(mode: .freehand) }
+    @objc private func captureFromMenu() {
+        setRecordingShortcut(false)
+        scheduleCaptureFromUI(mode: .rectangle)
+    }
+    @objc private func freehandFromMenu() {
+        setRecordingShortcut(false)
+        scheduleCaptureFromUI(mode: .freehand)
+    }
     @objc private func translateFromMenu() {
-        isRecordingShortcut = false
+        setRecordingShortcut(false)
         scheduleCaptureFromUI(mode: .rectangle, translate: true)
     }
     @objc private func settingsFromMenu() { showSettings() }
     @objc private func quitFromMenu() { NSApp.terminate(nil) }
 
     private func showSettings() {
+        pendingCaptureTask?.cancel()
+        pendingCaptureTask = nil
         if let overlay {
             overlay.close()
             self.overlay = nil
             isCapturing = false
         }
         if #available(macOS 15.0, *) {
-            (translationOverlayController as? TranslationOverlayController)?.close()
+            (translationOverlayController as? TranslationOverlayController)?.close(notify: false)
             translationOverlayController = nil
         }
+        settingsModel.refreshLaunchAtLogin()
         if settingsWindow == nil {
             let hosting = NSHostingView(rootView: SettingsView(model: settingsModel, onCapture: { [weak self] in
                 self?.captureFromSettings(mode: .rectangle)
@@ -111,11 +165,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }, onTranslate: { [weak self] in
                 self?.translateFromMenu()
             }, onRecordingChange: { [weak self] recording in
-                self?.isRecordingShortcut = recording
+                self?.setRecordingShortcut(recording)
             }))
-            let window = NSWindow(contentRect: CGRect(origin: .zero, size: SettingsView.windowSize),
-                                  styleMask: [.titled, .closable, .miniaturizable, .fullSizeContentView],
+            let maxHeight = (NSScreen.main?.visibleFrame.height ?? SettingsView.windowSize.height) - 40
+            let initialHeight = min(SettingsView.windowSize.height, max(520, maxHeight))
+            let window = NSWindow(contentRect: CGRect(origin: .zero,
+                                                      size: CGSize(width: SettingsView.windowSize.width, height: initialHeight)),
+                                  styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
                                   backing: .buffered, defer: false)
+            window.minSize = CGSize(width: 500, height: 520)
+            window.maxSize = CGSize(width: SettingsView.windowSize.width, height: 960)
             window.title = "Word Snip Settings"
             window.titleVisibility = .hidden
             window.titlebarAppearsTransparent = true
@@ -132,33 +191,41 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func captureFromSettings(mode: SelectionMode) {
-        isRecordingShortcut = false
+        setRecordingShortcut(false)
         scheduleCaptureFromUI(mode: mode)
     }
 
     private func scheduleCaptureFromUI(mode: SelectionMode, translate: Bool = false) {
+        pendingCaptureTask?.cancel()
         // Let the button or menu finish tracking its mouse click before opening a full-screen panel.
-        DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(150)) { [weak self] in
+        pendingCaptureTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(for: .milliseconds(120))
+            guard !Task.isCancelled else { return }
+            self?.pendingCaptureTask = nil
             self?.startCapture(mode: mode, translate: translate)
         }
     }
 
     private func startCapture(mode: SelectionMode, translate: Bool = false) {
+        pendingCaptureTask?.cancel()
+        pendingCaptureTask = nil
+        setRecordingShortcut(false)
         if let overlay {
             overlay.close()
             self.overlay = nil
             isCapturing = false
         }
         if #available(macOS 15.0, *) {
-            (translationOverlayController as? TranslationOverlayController)?.close()
+            (translationOverlayController as? TranslationOverlayController)?.close(notify: false)
             translationOverlayController = nil
         }
-        guard !isCapturing else { return }
+        guard !isCapturing, !isShowingAlert else { return }
         guard CGPreflightScreenCaptureAccess() || CGRequestScreenCaptureAccess() else {
             showPermissionAlert()
             return
         }
         isCapturing = true
+        dismissFeedback()
         settingsWindow?.orderOut(nil)
         let overlay = SelectionOverlay(mode: mode, translate: translate)
         overlay.onCancel = { [weak self] in
@@ -168,21 +235,33 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         overlay.onSelection = { [weak self] screen, selection in
             guard let self else { return }
             self.overlay = nil
-            Task {
-                // Let WindowServer remove the selection overlay before taking the screenshot.
-                try? await Task.sleep(for: .milliseconds(180))
+            guard let target = DisplayCaptureTarget(screen: screen) else {
+                self.showError(CaptureError.displayUnavailable.localizedDescription)
+                self.isCapturing = false
+                return
+            }
+            let singleLine = self.settingsModel.singleLineText
+            let collapseSpaces = self.settingsModel.collapseOCRSpaces
+            let recognitionLanguage = translate ? nil : self.settingsModel.recognitionLanguage
+            Task { [weak self] in
+                guard let self else { return }
                 do {
-                    let translateMode = translate
                     let result = try await TextCapture.recognize(
-                        screen: screen, selection: selection, singleLine: self.settingsModel.singleLineText,
-                        collapseSpaces: self.settingsModel.collapseOCRSpaces,
-                        recognitionLanguage: translateMode ? nil : self.settingsModel.recognitionLanguage,
-                        skipQRCodeDetection: translateMode
+                        target: target, selection: selection, singleLine: singleLine,
+                        collapseSpaces: collapseSpaces,
+                        recognitionLanguage: recognitionLanguage,
+                        skipQRCodeDetection: translate
                     )
-                    if translateMode {
+                    if translate {
                         if case .text(let text) = result {
                             if #available(macOS 15.0, *) {
                                 let controller = TranslationOverlayController()
+                                controller.onDismiss = { [weak self, weak controller] in
+                                    guard let self,
+                                          let current = self.translationOverlayController as? TranslationOverlayController,
+                                          current === controller else { return }
+                                    self.translationOverlayController = nil
+                                }
                                 controller.show(
                                     originalText: text,
                                     selectionBounds: selection.bounds,
@@ -257,6 +336,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showPermissionAlert() {
+        guard !isShowingAlert else { return }
+        isShowingAlert = true
+        defer { isShowingAlert = false }
         let alert = NSAlert()
         alert.messageText = "Screen Recording is not active for this copy"
         alert.informativeText = "Enable Screen & System Audio Recording for Word Snip, then quit and reopen the app."
@@ -277,6 +359,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func showError(_ message: String) {
+        guard !isShowingAlert else { return }
+        isShowingAlert = true
+        defer { isShowingAlert = false }
         let alert = NSAlert()
         alert.messageText = "Could not capture selection"
         alert.informativeText = message
@@ -284,7 +369,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         alert.runModal()
     }
 
+    private func dismissFeedback() {
+        feedbackDismissTask?.cancel()
+        feedbackDismissTask = nil
+        feedbackPanel?.orderOut(nil)
+        feedbackPanel = nil
+    }
+
     private func showFeedback(_ message: String, on screen: NSScreen) {
+        dismissFeedback()
         let title = NSTextField(labelWithString: message)
         title.font = .systemFont(ofSize: 14, weight: .semibold)
         title.textColor = .white
@@ -301,12 +394,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let size = CGSize(width: textX + textWidth + trailingInset, height: 60)
         let panel = NSPanel(contentRect: CGRect(origin: .zero, size: size),
                             styleMask: [.borderless], backing: .buffered, defer: false)
+        panel.isReleasedWhenClosed = false
         let background = NSVisualEffectView(frame: CGRect(origin: .zero, size: size))
         background.material = .hudWindow
         background.blendingMode = .behindWindow
         background.state = .active
+        background.maskImage = roundedMaskImage(size: size, radius: 16)
         background.wantsLayer = true
         background.layer?.cornerRadius = 16
+        background.layer?.cornerCurve = .circular
         background.layer?.masksToBounds = true
         background.layer?.borderWidth = 1
         background.layer?.borderColor = NSColor.white.withAlphaComponent(0.16).cgColor
@@ -328,25 +424,44 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
+        panel.invalidateShadow()
         panel.ignoresMouseEvents = true
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces, .transient]
         panel.setFrameOrigin(CGPoint(x: screen.visibleFrame.midX - size.width / 2,
                                    y: screen.visibleFrame.maxY - size.height - 24))
+        feedbackPanel = panel
         panel.alphaValue = 0
         panel.orderFrontRegardless()
         NSAnimationContext.runAnimationGroup { context in
             context.duration = 0.18
             panel.animator().alphaValue = 1
         }
-        Task { @MainActor in
+        feedbackDismissTask = Task { @MainActor [weak self, weak panel] in
             try? await Task.sleep(for: .seconds(1.6))
+            guard !Task.isCancelled, let self, let panel, self.feedbackPanel === panel else { return }
             NSAnimationContext.runAnimationGroup { context in
                 context.duration = 0.22
                 panel.animator().alphaValue = 0
-            } completionHandler: {
-                panel.orderOut(nil)
+            } completionHandler: { [weak self, weak panel] in
+                Task { @MainActor in
+                    guard let panel else { return }
+                    panel.orderOut(nil)
+                    if self?.feedbackPanel === panel {
+                        self?.feedbackPanel = nil
+                    }
+                }
             }
         }
+    }
+
+    private func roundedMaskImage(size: CGSize, radius: CGFloat) -> NSImage {
+        let image = NSImage(size: size, flipped: false) { rect in
+            NSColor.black.setFill()
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+            return true
+        }
+        image.isTemplate = false
+        return image
     }
 }

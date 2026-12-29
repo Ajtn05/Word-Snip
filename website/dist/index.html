@@ -4,152 +4,408 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Copy text, scan QR links, or translate a selected area of your Mac screen with Word Snip. Free and open source for macOS 14 and later.">
+  <meta name="theme-color" content="#faf9f6">
   <meta property="og:title" content="Word Snip">
   <meta property="og:description" content="Copy text, preview or open QR links, and translate selected text in an overlay.">
   <title>Word Snip | Copy or translate what’s on your screen</title>
   <link rel="icon" href="assets/word-snip.png" type="image/png">
   <link rel="stylesheet" href="style.css">
   <script src="preview.js" defer></script>
+  <script src="tour.js" defer></script>
 </head>
-<body id="top">
+<body>
   <header class="site-header">
     <div class="wrap header-inner">
       <a class="wordmark" href="#top">
-        <img src="assets/word-snip.png" width="36" height="36" alt="">
-        Word Snip
+        <img src="assets/word-snip.png" width="38" height="38" alt=""> Word Snip
       </a>
-      <nav aria-label="Main navigation">
+      <nav aria-label="Main">
         <a href="#capture">How it works</a>
-        <a href="https://github.com/Ajtn05/Word-Snip">GitHub</a>
+        <a href="#formatting">Formatting</a>
+        <a href="#download">Get Word Snip</a>
       </nav>
-      <a class="button button-primary header-download" href="#download">Get Word Snip</a>
+      <a class="github" href="https://github.com/Ajtn05/Word-Snip">
+        <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .8a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56V20.5c-3.22.7-3.9-1.39-3.9-1.39-.52-1.34-1.28-1.69-1.28-1.69-1.05-.72.08-.71.08-.71 1.16.08 1.77 1.19 1.77 1.19 1.03 1.76 2.7 1.25 3.36.96.1-.75.4-1.26.74-1.55-2.57-.29-5.27-1.28-5.27-5.71 0-1.26.45-2.3 1.19-3.11-.12-.29-.52-1.48.11-3.08 0 0 .97-.31 3.17 1.18a11.04 11.04 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.6.23 2.79.11 3.08a4.47 4.47 0 0 1 1.19 3.11c0 4.44-2.71 5.42-5.29 5.7.42.36.79 1.06.79 2.15v3.2c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .8Z"/></svg>
+        GitHub <span aria-hidden="true">↗</span>
+      </a>
     </div>
   </header>
 
-  <main>
-    <section class="wrap hero" aria-labelledby="hero-title">
-      <div class="hero-copy">
-        <h1 id="hero-title">Copy or translate what’s on your screen.</h1>
-        <p>Grab a line from a lecture slide, a quote from an image, or a link from a QR code. Draw around it to copy, or use the translation shortcut to read it in another language.</p>
-        <div class="actions">
-          <a class="button button-primary" href="https://github.com/Ajtn05/Word-Snip/releases/download/v1.9.5/Word-Snip-v1.9.5-macOS.zip">Download for macOS</a>
-          <a class="button button-secondary" href="#capture">See how it works</a>
+  <main id="top">
+    <section class="hero" aria-labelledby="hero-title">
+      <div class="wrap introduction">
+        <div class="intro-copy">
+          <h1 id="hero-title">Copy or translate <span>what’s on your screen.</span></h1>
+          <p class="intro-description">Grab text from a lecture slide, scan a QR code, or translate a passage right where it sits. Draw a rectangle or trace freehand — Word Snip handles the rest.</p>
+          <div class="actions">
+            <a class="button primary" href="https://github.com/Ajtn05/Word-Snip/releases/download/v1.9.5/Word-Snip-v1.9.5-macOS.zip">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Download Word Snip
+            </a>
+            <a class="button secondary" href="#demo" id="try-demo" hidden>
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M6 4.7Q6 3 7.6 4l12 7q1.6 1 0 2l-12 7Q6 21 6 19.3Z" fill="currentColor"/></svg>Try the demo
+            </a>
+          </div>
+          <p class="platform">Free &amp; open source <span aria-hidden="true">·</span> macOS&nbsp;14+ <span aria-hidden="true">·</span> Translation on macOS&nbsp;15+</p>
         </div>
-        <p class="platform">Free and open source <span aria-hidden="true">/</span> macOS 14 or later. Translation requires macOS 15.</p>
-      </div>
 
-      <div class="preview-stage" aria-label="Interactive capture preview">
-        <div class="preview-window" id="capture-preview">
-          <div class="preview-toolbar">
-            <span class="preview-label">
-              <img src="assets/word-snip.png" width="24" height="24" alt="">
-              Capture preview
-            </span>
-            <div class="mode-picker" role="group" aria-label="Selection shape" data-interactive hidden>
-              <button type="button" aria-pressed="true" data-mode="rectangle">Rectangle</button>
-              <button type="button" aria-pressed="false" data-mode="freehand">Freehand</button>
-            </div>
+        <figure class="snip-preview" id="demo" aria-label="Interactive Word Snip capture demo">
+          <div class="viewfinder-bg" aria-hidden="true">
+            <span class="vf-corner tl"></span>
+            <span class="vf-corner tr"></span>
+            <span class="vf-corner bl"></span>
+            <span class="vf-corner br"></span>
+            <span class="vf-scan"></span>
           </div>
-          <div class="sample-page">
-            <div class="sample-paper">
-              <div class="sample-heading">
-                <p class="sample-title">Lecture notes</p>
-                <button class="preview-action edit-sample" type="button" data-interactive hidden>Edit text</button>
-              </div>
-              <p class="sample-text"><span id="sample-text" dir="auto">Inyun (also romanized as inyeon or in-yun, Korean: 인연 / 因緣) is a Korean concept of fate, providence, or karmic connection, especially in relationships between people.</span></p>
-              <form class="sample-editor" hidden>
-                <label for="sample-input">Sample text</label>
-                <textarea id="sample-input" dir="auto" rows="4" maxlength="400"></textarea>
-                <div class="editor-actions">
-                  <button class="preview-action cancel-edit" type="button">Cancel</button>
-                  <button class="button button-primary save-sample" type="submit">Done</button>
-                </div>
-              </form>
-            </div>
-            <p class="sample-hint" data-interactive hidden>Draw around any part of the text to copy it.</p>
-            <canvas class="selection-layer" aria-hidden="true"></canvas>
-          </div>
-          <div class="clipboard-preview">
+
+          <div class="prompt-bubble" aria-live="off">
+            <span class="badge-icon" aria-hidden="true">JL</span>
             <div>
-              <p class="clipboard-label">Clipboard preview</p>
-              <p class="clipboard-text" dir="auto">Inyun (also romanized as inyeon or in-yun, Korean: 인연 / 因緣) is a Korean concept of fate, providence, or karmic connection, especially in relationships between people.</p>
+              <p class="prompt-label">Janelle L.</p>
+              <p class="prompt-text">Can you grab that Inyun line from the slide?</p>
             </div>
-            <div class="clipboard-actions">
-              <button class="preview-action select-all" type="button" hidden>Select all</button>
-              <button class="button button-secondary copy-button" type="button" data-interactive hidden>Copy sample</button>
+            <img class="heart" src="assets/heart.svg" width="60" height="56" alt="">
+          </div>
+
+          <div class="preview-window" id="capture-preview">
+            <div class="titlebar">
+              <span aria-hidden="true" class="lights"></span>
+              <span class="titlebar-brand">
+                <img src="assets/word-snip.png" width="18" height="18" alt="">
+                Word Snip
+              </span>
+              <div class="mode-picker" role="group" aria-label="Capture mode" data-interactive hidden>
+                <button type="button" aria-pressed="true" data-mode="rectangle">Rectangle</button>
+                <button type="button" aria-pressed="false" data-mode="freehand">Freehand</button>
+                <button type="button" aria-pressed="false" data-mode="translate">Translate</button>
+              </div>
+            </div>
+
+            <div class="sample-page">
+              <div class="sample-paper" data-scene="slide">
+                <div class="sample-heading">
+                  <p class="sample-title">Lecture notes · Korean Cinema</p>
+                  <button class="preview-action edit-sample" type="button" data-interactive hidden>Edit text</button>
+                </div>
+                <p class="sample-text"><span id="sample-text" dir="auto">Inyun (also romanized as inyeon or in-yun, Korean: 인연 / 因緣) is a Korean concept of fate, providence, or karmic connection, especially in relationships between people.</span></p>
+                <form class="sample-editor" hidden>
+                  <label for="sample-input">Sample text</label>
+                  <textarea id="sample-input" dir="auto" rows="4" maxlength="400"></textarea>
+                  <div class="editor-actions">
+                    <button class="preview-action cancel-edit" type="button">Cancel</button>
+                    <button class="button primary save-sample" type="submit">Done</button>
+                  </div>
+                </form>
+              </div>
+
+              <div class="scene-extra scene-notes" hidden>
+                <div class="notes-layout">
+                  <aside class="notes-margin" aria-hidden="true">
+                    <span class="margin-tag">Ch. 4</span>
+                    <p>p. 112<br>Exam note</p>
+                    <div class="sticky-tiny">Ask Friday</div>
+                  </aside>
+                  <div class="notes-main">
+                    <div class="sample-heading">
+                      <p class="sample-title">Reading notes · Excerpt</p>
+                      <button class="preview-action edit-scene-text" type="button" data-interactive hidden>Edit text</button>
+                    </div>
+                    <p class="notes-quote" data-scene-text="notes" dir="auto">“Good tools stay out of the way until the moment you need them.”</p>
+                    <p class="notes-footnote" aria-hidden="true">1. Skip footnotes and margin labels when tracing freehand.</p>
+                  </div>
+                </div>
+              </div>
+
+              <div class="scene-extra scene-qr" hidden>
+                <div class="qr-card">
+                  <div class="qr-meta">
+                    <img src="assets/word-snip.png" width="32" height="32" alt="">
+                    <strong>Word Snip</strong>
+                    <span>Product site</span>
+                  </div>
+                  <div class="qr-box" data-qr-target>
+                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 35 35" shape-rendering="crispEdges" role="img" aria-label="QR code linking to https://word-snip.vercel.app"><rect x="-2" y="-2" width="35" height="35" rx="2" fill="#f4f8ff"/><path fill="#0f1f3d" d="M1 1h7v1h-7zM12 1h1v1h-1zM14 1h1v1h-1zM17 1h1v1h-1zM19 1h2v1h-2zM23 1h7v1h-7zM1 2h1v1h-1zM7 2h1v1h-1zM11 2h1v1h-1zM13 2h4v1h-4zM18 2h2v1h-2zM21 2h1v1h-1zM23 2h1v1h-1zM29 2h1v1h-1zM1 3h1v1h-1zM3 3h3v1h-3zM7 3h1v1h-1zM11 3h2v1h-2zM14 3h1v1h-1zM17 3h2v1h-2zM20 3h1v1h-1zM23 3h1v1h-1zM25 3h3v1h-3zM29 3h1v1h-1zM1 4h1v1h-1zM3 4h3v1h-3zM7 4h1v1h-1zM10 4h1v1h-1zM14 4h3v1h-3zM19 4h2v1h-2zM23 4h1v1h-1zM25 4h3v1h-3zM29 4h1v1h-1zM1 5h1v1h-1zM3 5h3v1h-3zM7 5h1v1h-1zM11 5h2v1h-2zM14 5h2v1h-2zM17 5h3v1h-3zM23 5h1v1h-1zM25 5h3v1h-3zM29 5h1v1h-1zM1 6h1v1h-1zM7 6h1v1h-1zM9 6h2v1h-2zM14 6h2v1h-2zM19 6h3v1h-3zM23 6h1v1h-1zM29 6h1v1h-1zM1 7h7v1h-7zM9 7h1v1h-1zM11 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM17 7h1v1h-1zM19 7h1v1h-1zM21 7h1v1h-1zM23 7h7v1h-7zM11 8h2v1h-2zM15 8h1v1h-1zM18 8h1v1h-1zM20 8h1v1h-1zM1 9h1v1h-1zM4 9h1v1h-1zM6 9h2v1h-2zM9 9h1v1h-1zM11 9h3v1h-3zM16 9h1v1h-1zM19 9h1v1h-1zM21 9h2v1h-2zM24 9h1v1h-1zM3 10h1v1h-1zM5 10h1v1h-1zM9 10h1v1h-1zM11 10h1v1h-1zM13 10h1v1h-1zM15 10h2v1h-2zM21 10h4v1h-4zM26 10h1v1h-1zM29 10h1v1h-1zM2 11h4v1h-4zM7 11h2v1h-2zM11 11h3v1h-3zM17 11h2v1h-2zM20 11h1v1h-1zM22 11h2v1h-2zM25 11h4v1h-4zM1 12h3v1h-3zM5 12h1v1h-1zM12 12h1v1h-1zM15 12h2v1h-2zM20 12h1v1h-1zM24 12h1v1h-1zM27 12h2v1h-2zM1 13h2v1h-2zM4 13h2v1h-2zM7 13h1v1h-1zM17 13h2v1h-2zM21 13h3v1h-3zM26 13h1v1h-1zM28 13h2v1h-2zM2 14h1v1h-1zM4 14h3v1h-3zM8 14h1v1h-1zM10 14h1v1h-1zM16 14h1v1h-1zM18 14h1v1h-1zM20 14h2v1h-2zM1 15h3v1h-3zM6 15h5v1h-5zM12 15h1v1h-1zM16 15h4v1h-4zM23 15h2v1h-2zM26 15h4v1h-4zM3 16h2v1h-2zM9 16h1v1h-1zM11 16h5v1h-5zM17 16h3v1h-3zM21 16h1v1h-1zM23 16h2v1h-2zM26 16h1v1h-1zM28 16h1v1h-1zM3 17h3v1h-3zM7 17h1v1h-1zM9 17h2v1h-2zM14 17h5v1h-5zM20 17h1v1h-1zM22 17h1v1h-1zM24 17h1v1h-1zM28 17h1v1h-1zM4 18h1v1h-1zM8 18h1v1h-1zM10 18h3v1h-3zM16 18h1v1h-1zM19 18h1v1h-1zM22 18h3v1h-3zM26 18h1v1h-1zM29 18h1v1h-1zM1 19h1v1h-1zM3 19h1v1h-1zM7 19h2v1h-2zM12 19h3v1h-3zM19 19h1v1h-1zM21 19h2v1h-2zM24 19h1v1h-1zM28 19h2v1h-2zM5 20h1v1h-1zM13 20h2v1h-2zM16 20h3v1h-3zM20 20h3v1h-3zM25 20h1v1h-1zM28 20h2v1h-2zM1 21h1v1h-1zM4 21h5v1h-5zM10 21h2v1h-2zM13 21h1v1h-1zM15 21h1v1h-1zM17 21h1v1h-1zM20 21h6v1h-6zM27 21h1v1h-1zM9 22h3v1h-3zM13 22h2v1h-2zM16 22h6v1h-6zM25 22h1v1h-1zM27 22h3v1h-3zM1 23h7v1h-7zM11 23h1v1h-1zM13 23h4v1h-4zM19 23h1v1h-1zM21 23h1v1h-1zM23 23h1v1h-1zM25 23h1v1h-1zM28 23h1v1h-1zM1 24h1v1h-1zM7 24h1v1h-1zM9 24h2v1h-2zM12 24h1v1h-1zM14 24h1v1h-1zM17 24h1v1h-1zM20 24h2v1h-2zM25 24h4v1h-4zM1 25h1v1h-1zM3 25h3v1h-3zM7 25h1v1h-1zM10 25h2v1h-2zM15 25h2v1h-2zM19 25h1v1h-1zM21 25h5v1h-5zM28 25h1v1h-1zM1 26h1v1h-1zM3 26h3v1h-3zM7 26h1v1h-1zM9 26h9v1h-9zM23 26h5v1h-5zM29 26h1v1h-1zM1 27h1v1h-1zM3 27h3v1h-3zM7 27h1v1h-1zM10 27h1v1h-1zM14 27h1v1h-1zM25 27h3v1h-3zM29 27h1v1h-1zM1 28h1v1h-1zM7 28h1v1h-1zM11 28h1v1h-1zM13 28h1v1h-1zM16 28h1v1h-1zM21 28h3v1h-3zM25 28h1v1h-1zM28 28h1v1h-1zM1 29h7v1h-7zM9 29h6v1h-6zM21 29h2v1h-2zM24 29h2v1h-2zM28 29h1v1h-1z"/></svg>
+                  </div>
+                </div>
+              </div>
+
+              <div class="scene-extra scene-translate" hidden>
+                <div class="sample-heading">
+                  <p class="sample-title">Bibliothèque · Horaires</p>
+                  <button class="preview-action edit-scene-text" type="button" data-interactive hidden>Edit text</button>
+                </div>
+                <p class="translate-source" data-scene-text="translate" lang="fr">La bibliothèque ouvre à 8 heures du lundi au vendredi. Veuillez rendre vos livres empruntés avant le 15 décembre.</p>
+              </div>
+
+              <div class="scene-extra scene-multilingual" hidden>
+                <div class="sample-heading">
+                  <p class="sample-title">Tokyo café guide · Auto-detect</p>
+                  <button class="preview-action edit-scene-text" type="button" data-interactive hidden>Edit text</button>
+                </div>
+                <p class="multi-text" data-scene-text="multilingual" dir="auto" lang="ja">東京の小さな喫茶店で、静かな朝に本を読みました。Open daily, 7:30–19:00.</p>
+              </div>
+
+              <div class="hud-toast" hidden aria-hidden="true">
+                <span class="hud-dot">
+                  <svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg>
+                </span>
+                <div>
+                  <strong class="hud-title">Text copied</strong>
+                  <span>Ready to paste</span>
+                </div>
+              </div>
+
+              <div class="translation-overlay" hidden role="region" aria-label="Translation overlay preview">
+                <div class="translation-toolbar">
+                  <label class="translation-picker">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                    <select class="translation-target" aria-label="Target language">
+                      <option value="en" selected>English</option>
+                      <option value="es">Spanish</option>
+                      <option value="ja">Japanese</option>
+                      <option value="fil">Filipino</option>
+                    </select>
+                  </label>
+                  <button type="button" class="translation-close" aria-label="Close translation">×</button>
+                </div>
+                <div class="translation-surface">
+                  <p class="translation-output"></p>
+                </div>
+              </div>
+
+              <div class="qr-preview-card" hidden role="region" aria-label="Scanned link preview">
+                <div class="qr-preview-head">
+                  <strong>Scanned link</strong>
+                  <button type="button" class="qr-close" aria-label="Close link preview">×</button>
+                </div>
+                <p class="qr-url">https://word-snip.vercel.app</p>
+                <a class="qr-open-link" href="https://word-snip.vercel.app" target="_blank" rel="noopener">Open in default browser</a>
+              </div>
+
+              <canvas class="selection-layer" aria-hidden="true"></canvas>
+              <span class="demo-cursor" aria-hidden="true" hidden></span>
+              <p class="sample-hint" data-interactive hidden>Draw around any part of the text to copy it.</p>
+            </div>
+
+            <div class="clipboard-preview">
+              <div>
+                <p class="clipboard-label">Clipboard preview</p>
+                <p class="clipboard-text" dir="auto">Inyun (also romanized as inyeon or in-yun, Korean: 인연 / 因緣) is a Korean concept of fate, providence, or karmic connection, especially in relationships between people.</p>
+              </div>
+              <div class="clipboard-actions">
+                <button class="preview-action select-all" type="button" hidden>Select all</button>
+                <button class="button secondary copy-button" type="button" data-interactive hidden>Copy</button>
+              </div>
+            </div>
+            <p class="copy-status" role="status"></p>
+          </div>
+
+          <figcaption class="scenarios" aria-label="Choose a demo scenario" hidden>
+            <input type="radio" name="scenario" value="slide" data-title="Janelle L. · Rectangle OCR" checked>
+            <input type="radio" name="scenario" value="notes" data-title="Freehand · Exclude margins">
+            <input type="radio" name="scenario" value="qr" data-title="QR code · Scan &amp; preview">
+            <input type="radio" name="scenario" value="translate" data-title="Translate · On-device overlay">
+            <input type="radio" name="scenario" value="multilingual" data-title="Multilingual · Auto-detect">
+          </figcaption>
+        </figure>
+      </div>
+    </section>
+
+    <section class="tour capture-tour" id="capture" aria-labelledby="capture-title">
+      <div class="wrap tour-grid">
+        <div class="tour-copy">
+          <h2 id="capture-title">Select it. <br>Copy, open, or <span>translate.</span></h2>
+          <div class="questions" role="group" aria-label="Explore Word Snip capture modes">
+            <div>
+              <h3><button type="button" aria-controls="shot-rectangle" aria-pressed="true">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="6" width="16" height="12" rx="2" stroke-dasharray="3 2.5"/></svg>
+                Draw a rectangle <kbd aria-label="Control Shift 2">⌃⇧2</kbd>
+              </button></h3>
+              <p data-for="shot-rectangle">Drag a box around a slide title, paragraph, or line inside an image. Release to recognize and copy the text straight to your clipboard.</p>
+            </div>
+            <div>
+              <h3><button type="button" aria-controls="shot-freehand" aria-pressed="false">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="12" cy="10" rx="8" ry="5.5"/><path d="M9 15.2c1.5 1.5 1 4.2-1 5.3"/></svg>
+                Draw freehand <kbd aria-label="Control Shift 3">⌃⇧3</kbd>
+              </button></h3>
+              <p data-for="shot-freehand">Trace around just the quote you want. The outline closes when you release and excludes margin notes, footnotes, and clutter outside.</p>
+            </div>
+            <div>
+              <h3><button type="button" aria-controls="shot-qr" aria-pressed="false">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3h-3zM19 14v6M14 20h3"/></svg>
+                Scan a QR code
+              </button></h3>
+              <p data-for="shot-qr">Enclose one QR code with either capture mode. Word Snip always copies it first, then optionally shows a link preview window or opens it in your browser.</p>
+            </div>
+            <div>
+              <h3><button type="button" aria-controls="shot-translate" aria-pressed="false">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                Translate in place <kbd aria-label="Control Shift 5">⌃⇧5</kbd>
+              </button></h3>
+              <p data-for="shot-translate">Select text with the separate translation shortcut to read it in a compact overlay sized to your selection. Uses Apple’s on-device framework on macOS 15 or later.</p>
             </div>
           </div>
-          <p class="copy-status" role="status"></p>
+        </div>
+
+        <div class="stage">
+          <img class="sticker" src="assets/badge-snip.svg" alt="" width="96" height="96" loading="lazy">
+          <a class="shot" id="shot-rectangle" href="assets/shot-rectangle.png">
+            <img src="assets/shot-rectangle.png" width="1600" height="1200" alt="Word Snip selecting the Inyun paragraph on a lecture slide with a rectangle and showing Text copied" loading="lazy">
+          </a>
+          <a class="shot" id="shot-freehand" href="assets/shot-freehand.png">
+            <img src="assets/shot-freehand.png" width="1600" height="1200" alt="Word Snip tracing a freehand outline around a quote to exclude margin notes and footnotes" loading="lazy">
+          </a>
+          <a class="shot" id="shot-qr" href="assets/shot-qr.png">
+            <img src="assets/shot-qr.png" width="1600" height="1200" alt="Word Snip scanning a QR code and opening the Scanned Link preview window with Open in default browser" loading="lazy">
+          </a>
+          <a class="shot" id="shot-translate" href="assets/shot-translate.png">
+            <img src="assets/shot-translate.png" width="1600" height="1200" alt="Word Snip displaying a translated English overlay and floating language toolbar over a French library notice" loading="lazy">
+          </a>
         </div>
       </div>
     </section>
 
-    <section class="wrap language-feature" aria-labelledby="languages-title">
-      <div>
-        <h2 id="languages-title">Copy text in its original language.</h2>
-        <p>Word Snip detects the language as you capture. For a short or ambiguous selection, pick its language in <strong>Settings → Text language</strong> and try the capture again.</p>
-        <p>Available languages depend on your version of macOS. They can include Chinese, Japanese, Korean, Thai, Russian, and Ukrainian.</p>
-      </div>
-      <figure>
-        <a href="assets/settings.png">
-          <img src="assets/settings.png" width="1080" height="1580" loading="lazy" alt="Word Snip settings with Text language set to Automatic">
-        </a>
-        <figcaption>The Text language picker in Word Snip Settings.</figcaption>
-      </figure>
-    </section>
+    <section class="tour formatting-tour" id="formatting" aria-labelledby="formatting-title">
+      <div class="wrap tour-grid">
+        <div class="stage">
+          <div class="sticker hud-sticker" aria-hidden="true">
+            <span class="hud-dot"><svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg></span>
+            <span>Copied</span>
+          </div>
+          <a class="shot" id="format-breaks-shot" href="assets/shot-format-breaks.png">
+            <img src="assets/shot-format-breaks.png" width="1600" height="1200" alt="Collapse extra spaces enabled so pasted text keeps line breaks across three tidy lines" loading="lazy">
+          </a>
+          <a class="shot" id="format-single-shot" href="assets/shot-format-single.png">
+            <img src="assets/shot-format-single.png" width="1600" height="1200" alt="Single-line text enabled so wrapped OCR lines merge into one continuous sentence" loading="lazy">
+          </a>
+        </div>
 
-    <section class="wrap capture-section" id="capture" aria-labelledby="capture-title">
-      <h2 id="capture-title">Select it. Copy, open, or translate.</h2>
-      <div class="capture-options">
-        <article class="capture-option rectangle-option">
-          <kbd aria-label="Control Shift 2">⌃⇧2</kbd>
-          <h3>Draw a rectangle</h3>
-          <p>Drag a box around a paragraph, a slide title, or a line from an image. Release to copy the text.</p>
-        </article>
-        <article class="capture-option freehand-option">
-          <kbd aria-label="Control Shift 3">⌃⇧3</kbd>
-          <h3>Draw freehand</h3>
-          <p>Trace around the text you want. The outline closes when you release the mouse.</p>
-        </article>
-        <article class="capture-option qr-option">
-          <h3>Scan a QR code</h3>
-          <p>Use either capture mode to enclose one full QR code. Its contents are always copied. In Settings → QR code action, choose Copy only, Preview link, or Open in browser to open web links immediately in your default browser.</p>
-          <a href="https://github.com/Ajtn05/Word-Snip#scan-a-qr-code">See a QR capture</a>
-        </article>
-        <article class="capture-option translation-option">
-          <h3>Translate a selection</h3>
-          <p>Press <kbd aria-label="Control Shift 5">⌃⇧5</kbd> to select an area for translation. Change this separate shortcut in <strong>Settings → Translation shortcut</strong>. Text and QR scanning keep their own shortcuts. The source language is detected automatically and the target defaults to English.</p>
-          <p>The translation surface sizes text compactly to fit your selection and extends only when the translated output is longer than the original text. A compact toolbar above it holds the language picker and a dedicated X button. The toolbar adjusts near screen edges to keep the controls accessible. Change the language to translate again or close the overlay with X or Esc. Your target language is saved for next time.</p>
-          <p>Requires macOS 15 or later. Apple’s on-device translation may ask to download languages on first use.</p>
-        </article>
-      </div>
-    </section>
+        <div class="tour-copy">
+          <h2 id="formatting-title">Paste it clean, <span>no cleanup needed.</span></h2>
+          <p>Copy a wrapped paragraph as one continuous line, or keep line breaks for addresses and lists while collapsing stray OCR spaces. Fine-tune spacing and language detection in <strong>Settings</strong>.</p>
+          <div class="switcher" role="group" aria-label="Compare OCR formatting">
+            <button type="button" aria-controls="format-breaks-shot" aria-pressed="false">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 6h16M4 12h11M4 18h14"/></svg>
+              Keep breaks
+            </button>
+            <button type="button" aria-controls="format-single-shot" aria-pressed="true">
+              <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 12h16"/></svg>
+              Single-line
+            </button>
+          </div>
 
-    <section class="wrap download-section" id="download" aria-labelledby="download-title">
-      <div>
-        <h2 id="download-title">Get Word Snip</h2>
-        <p>Version 1.9.5 for Apple silicon and Intel Macs running macOS 14 or later. Translation overlays require macOS 15 or later.</p>
-        <p>In Settings, turn on <strong>Collapse extra spaces</strong> to replace repeated spaces while keeping line breaks.</p>
-        <div class="actions">
-          <a class="button button-primary" href="https://github.com/Ajtn05/Word-Snip/releases/download/v1.9.5/Word-Snip-v1.9.5-macOS.zip">Download for macOS</a>
-          <a class="button button-secondary" href="https://github.com/Ajtn05/Word-Snip/releases/tag/v1.9.5">Release notes</a>
+          <div class="format-compare" aria-label="Formatted output comparison">
+            <div class="compare-source">
+              <span>Captured from slide</span>
+              <code>Inyun  (인연 / 因緣) ↵ is a  Korean concept...</code>
+            </div>
+            <div class="compare-stack">
+              <div class="compare-output" data-for="format-breaks-shot">
+                <p>Inyun (Korean: 인연 / 因緣)<span aria-hidden="true">↵</span></p>
+                <p>is a Korean concept of fate,<span aria-hidden="true">↵</span></p>
+                <p>providence, or karmic connection.</p>
+              </div>
+              <div class="compare-output" data-for="format-single-shot">
+                <p>Inyun (Korean: 인연 / 因緣) is a Korean concept of fate, providence, or karmic connection.</p>
+              </div>
+            </div>
+          </div>
+
+          <p class="lang-note">Detects languages automatically — including Chinese, Japanese, Korean, Thai, Russian, and Ukrainian — with manual override in <strong>Settings → Text language</strong>.</p>
+          <a class="shot settings-link" href="assets/settings.png">Inspect Word Snip 1.9.5 Settings <span aria-hidden="true">↗</span></a>
         </div>
       </div>
-      <div class="install-instructions">
-        <h3>Set up the Mac app</h3>
-        <ol>
-          <li>Open the ZIP, drag Word Snip into Applications, and open it from there.</li>
-          <li>The app uses Apple Development signing and ships without notarization. If macOS blocks it, choose <strong>Open Anyway</strong> in <strong>System Settings → Privacy &amp; Security</strong>.</li>
-          <li>Allow Screen &amp; System Audio Recording when prompted, then quit and reopen Word Snip.</li>
-        </ol>
+    </section>
+
+    <dialog id="viewer" aria-label="Word Snip screenshot">
+      <div class="viewer-controls">
+        <button type="button" id="zoom" aria-pressed="false">Zoom in</button>
+        <button type="button" id="close-viewer" autofocus>Close <span aria-hidden="true">×</span></button>
+      </div>
+      <div class="viewer-image" tabindex="0" role="region" aria-label="Screenshot detail"></div>
+    </dialog>
+
+    <section id="download" aria-labelledby="download-title">
+      <div class="download-panel">
+        <div class="wrap download-inner">
+          <div class="download-copy">
+            <h2 id="download-title">Get Word Snip <span>1.9.5</span></h2>
+            <p>Free and open source for macOS. Copy text, scan QR links, and translate right on your Mac — no accounts, no cloud uploads.</p>
+            <div class="actions">
+              <a class="button" href="https://github.com/Ajtn05/Word-Snip/releases/download/v1.9.5/Word-Snip-v1.9.5-macOS.zip">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>
+                Download for macOS
+              </a>
+              <a class="button" href="https://github.com/Ajtn05/Word-Snip/releases/tag/v1.9.5">
+                <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M7 7h10M7 12h10M7 17h6"/></svg>
+                Release notes
+              </a>
+            </div>
+            <p class="requirements">Apple silicon &amp; Intel · macOS&nbsp;14+ <span>/</span> Translation on macOS&nbsp;15+</p>
+            <a class="release-link" href="https://github.com/Ajtn05/Word-Snip/releases/tag/v1.9.5">What’s new in 1.9.5 <span aria-hidden="true">↗</span></a>
+          </div>
+
+          <div class="reply" aria-label="Origin story chat">
+            <div class="viewfinder-bg" aria-hidden="true">
+              <span class="vf-corner tl"></span>
+              <span class="vf-corner tr"></span>
+              <span class="vf-corner bl"></span>
+              <span class="vf-corner br"></span>
+            </div>
+            <div class="outgoing">
+              <span class="chat-label">You</span>
+              <p>Inyun (인연 / 因緣) — copied straight off the slide.</p>
+              <img class="heart" src="assets/heart.svg" width="54" height="50" alt="">
+            </div>
+            <div class="chat">
+              <span class="monogram" aria-hidden="true">JL</span>
+              <div>
+                <p class="chat-label">Janelle L.</p>
+                <p>Wait that was so fast?? Send me the app 👀</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="wrap setup-guide" id="setup">
+        <h2>Set up Word Snip</h2>
+        <div class="setup-list">
+          <details class="setup">
+            <summary>Install on Mac</summary>
+            <ol>
+              <li>Open the downloaded ZIP, drag <strong>Word Snip.app</strong> into <strong>Applications</strong>, and open it from there.</li>
+              <li>This build uses Apple Development signing without notarization. If macOS blocks it, choose <strong>Open Anyway</strong> in <strong>System Settings → Privacy &amp; Security</strong>.</li>
+              <li>Allow <strong>Screen &amp; System Audio Recording</strong> when prompted, then fully quit and reopen Word Snip.</li>
+            </ol>
+          </details>
+          <details class="setup">
+            <summary>Keyboard shortcuts</summary>
+            <p>Press <kbd>⌃⇧2</kbd> for rectangle capture, <kbd>⌃⇧3</kbd> for freehand capture, and <kbd>⌃⇧5</kbd> to translate a selection (macOS 15+). Press <kbd>Esc</kbd> anytime to cancel.</p>
+            <p>Open Settings anytime with <kbd>⌃⌥,</kbd>, even if the menu bar icon is hidden. Click any shortcut in Settings to record your own key combination.</p>
+          </details>
+          <details class="setup">
+            <summary>Text languages &amp; translation</summary>
+            <p>Word Snip detects text languages automatically using macOS Vision. For short or ambiguous captures, choose a specific language under <strong>Settings → Text language</strong>.</p>
+            <p>On-device translation uses Apple’s Translation framework on macOS 15 or later; language packs may ask permission to download on first use.</p>
+          </details>
+          <details class="setup">
+            <summary>Build from source</summary>
+            <p>Requires macOS 14 or newer, Xcode, <a href="https://github.com/yonaskolb/XcodeGen">XcodeGen</a>, and an Apple Development signing identity. Set <code>WORD_SNIP_DEVELOPMENT_TEAM</code> for a first build.</p>
+            <pre><code>xcodegen generate
+./scripts/test-app.sh run</code></pre>
+            <p>The script builds and launches <code>build/testing/Word Snip Testing.app</code> without replacing anything in <code>/Applications</code>.</p>
+          </details>
+        </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <p>Word Snip is open source under GPL-3.0-only.</p>
+  <footer class="wrap site-footer">
+    <a class="wordmark" href="#top"><img src="assets/word-snip.png" alt="" width="34" height="34"> Word Snip</a>
+    <div>
       <a href="https://github.com/Ajtn05/Word-Snip">GitHub</a>
+      <a href="https://github.com/Ajtn05/Word-Snip/blob/main/LICENSE">GPL-3.0 license</a>
+      <a href="https://github.com/Ajtn05/Word-Snip/releases">Releases</a>
     </div>
   </footer>
 </body>

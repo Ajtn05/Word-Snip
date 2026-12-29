@@ -57,13 +57,12 @@
             <span class="vf-scan"></span>
           </div>
 
-          <div class="prompt-bubble" aria-live="off">
-            <span class="badge-icon" aria-hidden="true">JL</span>
+          <div class="shortcut-pill" aria-live="off">
+            <span class="keycaps" aria-hidden="true"><kbd>⌃</kbd><kbd>⇧</kbd><kbd>2</kbd></span>
             <div>
-              <p class="prompt-label">Janelle L.</p>
-              <p class="prompt-text">Can you grab that Inyun line from the slide?</p>
+              <p class="shortcut-label">Rectangle capture</p>
+              <p class="shortcut-text">Copy text straight off a lecture slide</p>
             </div>
-            <img class="heart" src="assets/heart.svg" width="60" height="56" alt="">
           </div>
 
           <div class="preview-window" id="capture-preview">
@@ -200,7 +199,7 @@
           </div>
 
           <figcaption class="scenarios" aria-label="Choose a demo scenario" hidden>
-            <input type="radio" name="scenario" value="slide" data-title="Janelle L. · Rectangle OCR" checked>
+            <input type="radio" name="scenario" value="slide" data-title="Rectangle · Lecture slide" checked>
             <input type="radio" name="scenario" value="notes" data-title="Freehand · Exclude margins">
             <input type="radio" name="scenario" value="qr" data-title="QR code · Scan &amp; preview">
             <input type="radio" name="scenario" value="translate" data-title="Translate · On-device overlay">
@@ -344,23 +343,52 @@
             <a class="release-link" href="https://github.com/Ajtn05/Word-Snip/releases/tag/v1.9.5">What’s new in 1.9.5 <span aria-hidden="true">↗</span></a>
           </div>
 
-          <div class="reply" aria-label="Origin story chat">
+          <div class="snip-collage" aria-label="Word Snip capture highlights">
             <div class="viewfinder-bg" aria-hidden="true">
               <span class="vf-corner tl"></span>
               <span class="vf-corner tr"></span>
               <span class="vf-corner bl"></span>
               <span class="vf-corner br"></span>
             </div>
-            <div class="outgoing">
-              <span class="chat-label">You</span>
-              <p>Inyun (인연 / 因緣) — copied straight off the slide.</p>
-              <img class="heart" src="assets/heart.svg" width="54" height="50" alt="">
+
+            <div class="collage-hud">
+              <span class="collage-status">
+                <span class="hud-dot" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><path d="M5 12.5 10 17.5 19 7"/></svg>
+                </span>
+                <span>
+                  <strong>Text copied</strong>
+                  <small>Ready to paste</small>
+                </span>
+              </span>
+              <span class="collage-keys" aria-hidden="true">
+                <kbd>⌃⇧2</kbd><kbd>⌃⇧3</kbd><kbd>⌃⇧5</kbd>
+              </span>
             </div>
-            <div class="chat">
-              <span class="monogram" aria-hidden="true">JL</span>
-              <div>
-                <p class="chat-label">Janelle L.</p>
-                <p>Wait that was so fast?? Send me the app 👀</p>
+
+            <div class="collage-clip">
+              <div class="collage-clip-meta">
+                <span>Lecture slide</span>
+                <span class="collage-badge">Auto · Korean &amp; English</span>
+              </div>
+              <p>Inyun (인연 / 因緣) — fate, providence, or karmic connection.</p>
+              <span class="collage-cross" aria-hidden="true"></span>
+            </div>
+
+            <div class="collage-row">
+              <div class="collage-tr">
+                <span class="collage-tr-pill">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>
+                  English
+                </span>
+                <p>The library opens at 8 a.m.</p>
+              </div>
+              <div class="collage-qr">
+                <span class="collage-qr-icon" aria-hidden="true">
+                  <svg viewBox="0 0 24 24"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3h-3zM19 14v6M14 20h3"/></svg>
+                </span>
+                <strong>QR copied</strong>
+                <span>word-snip.vercel.app <span aria-hidden="true">↗</span></span>
               </div>
             </div>
           </div>

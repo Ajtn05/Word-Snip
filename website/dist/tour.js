@@ -40,7 +40,7 @@ if ("IntersectionObserver" in window) {
       arrival.unobserve(target);
     }
   }, { threshold: .25 });
-  document.querySelectorAll(".stage, .reply").forEach(el => arrival.observe(el));
+  document.querySelectorAll(".stage, .snip-collage").forEach(el => arrival.observe(el));
 }
 
 // Accessible lightbox modal for all .shot screenshots (including the Settings link).

@@ -12,11 +12,10 @@ const demoCursor = preview.querySelector(".demo-cursor");
 const hudToast = preview.querySelector(".hud-toast");
 const hudTitle = hudToast.querySelector(".hud-title");
 
-const bubble = demo.querySelector(".prompt-bubble");
-const bubbleBadge = bubble.querySelector(".badge-icon");
-const bubbleLabel = bubble.querySelector(".prompt-label");
-const bubbleText = bubble.querySelector(".prompt-text");
-const bubbleHeart = bubble.querySelector(".heart");
+const shortcutPill = demo.querySelector(".shortcut-pill");
+const keycapsEl = shortcutPill.querySelector(".keycaps");
+const shortcutLabel = shortcutPill.querySelector(".shortcut-label");
+const shortcutText = shortcutPill.querySelector(".shortcut-text");
 
 const samplePaper = preview.querySelector(".sample-paper");
 const sampleParagraph = preview.querySelector(".sample-text");
@@ -50,13 +49,6 @@ const segmenter = typeof Intl.Segmenter === "function"
   ? new Intl.Segmenter(undefined, { granularity: "grapheme" })
   : null;
 
-const ICONS = {
-  lasso: '<svg viewBox="0 0 24 24" fill="none"><ellipse cx="12" cy="10" rx="8" ry="5.5"/><path d="M9 15.2c1.5 1.5 1 4.2-1 5.3"/></svg>',
-  qr: '<svg viewBox="0 0 24 24" fill="none"><rect x="4" y="4" width="6" height="6" rx="1"/><rect x="14" y="4" width="6" height="6" rx="1"/><rect x="4" y="14" width="6" height="6" rx="1"/><path d="M14 14h3v3h-3zM19 14v6M14 20h3"/></svg>',
-  globe: '<svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg>',
-  lang: '<svg viewBox="0 0 24 24" fill="none"><path d="M4 6h8M8 4v2M6 6c0 4 2.5 7 5.5 8.5M10 6c-.5 3.5-2.8 6.5-6 8.5M14 20l3.5-9L21 20M15.2 17.5h4.6"/></svg>',
-};
-
 const TRANSLATIONS = {
   en: "The library opens at 8 a.m. from Monday to Friday. Please return your borrowed books before December 15.",
   es: "La biblioteca abre a las 8:00 a. m. de lunes a viernes. Devuelva los libros prestados antes del 15 de diciembre.",
@@ -67,33 +59,30 @@ const TRANSLATIONS = {
 const SCENARIOS = [
   {
     id: "slide",
-    label: "Janelle L.",
-    message: "Can you grab that Inyun line from the slide?",
-    badge: "JL",
-    tint: "#ffb1ce",
-    heart: true,
+    keys: ["⌃", "⇧", "2"],
+    label: "Rectangle capture",
+    message: "Copy text straight off a lecture slide",
+    tint: "#9ec5ff",
     mode: "rectangle",
     hint: "Draw around any part of the text to copy it.",
     textNode: sampleText,
   },
   {
     id: "notes",
-    label: "Freehand · ⌃⇧3",
-    message: "Trace just the quote to skip the margin.",
-    icon: ICONS.lasso,
-    tint: "#b3edda",
-    heart: false,
+    keys: ["⌃", "⇧", "3"],
+    label: "Freehand outline",
+    message: "Trace the quote and exclude margin notes",
+    tint: "#8ce8cc",
     mode: "freehand",
     hint: "Trace around the quote to skip the margin.",
     textNode: preview.querySelector('[data-scene-text="notes"]'),
   },
   {
     id: "qr",
-    label: "QR code · ⌃⇧2",
-    message: "Enclose a QR code to copy or preview its link.",
-    icon: ICONS.qr,
-    tint: "#c4ebff",
-    heart: false,
+    keys: ["⌃", "⇧", "2"],
+    label: "QR code scan",
+    message: "Copy and preview links right off screen",
+    tint: "#9be3ff",
     mode: "rectangle",
     hint: "Drag over the QR code to scan it.",
     qrTarget: preview.querySelector("[data-qr-target]"),
@@ -101,22 +90,20 @@ const SCENARIOS = [
   },
   {
     id: "translate",
-    label: "Translate · ⌃⇧5",
-    message: "Read foreign text right where it sits.",
-    icon: ICONS.globe,
-    tint: "#dfd4ff",
-    heart: false,
+    keys: ["⌃", "⇧", "5"],
+    label: "Translate in place",
+    message: "Read foreign text right over the image",
+    tint: "#cfc2ff",
     mode: "translate",
     hint: "Drag over text to translate it in place.",
     textNode: preview.querySelector('[data-scene-text="translate"]'),
   },
   {
     id: "multilingual",
-    label: "Any language · Auto",
-    message: "Captures Japanese, Korean, Thai, and more.",
-    icon: ICONS.lang,
-    tint: "#ffe493",
-    heart: false,
+    keys: ["Auto"],
+    label: "Multilingual OCR",
+    message: "Auto-detects Japanese, Korean, Thai & more",
+    tint: "#ffdf85",
     mode: "rectangle",
     hint: "Draw around any part of the text to copy it.",
     textNode: preview.querySelector('[data-scene-text="multilingual"]'),
@@ -129,6 +116,7 @@ let selection;
 let clipboardValue = sampleText.textContent;
 let resetCopyLabel;
 let hudTimer;
+let pressTimer;
 let tourTimer;
 let animFrame;
 let inView = false;
@@ -334,18 +322,27 @@ document.addEventListener("keydown", event => {
   }
 });
 
-function setBubble(scenario) {
-  bubble.style.setProperty("--tint", scenario.tint);
-  if (scenario.badge) {
-    bubbleBadge.textContent = scenario.badge;
-  } else {
-    bubbleBadge.innerHTML = scenario.icon;
-  }
-  bubbleLabel.textContent = scenario.label;
-  bubbleText.textContent = scenario.message;
-  bubbleHeart.hidden = !scenario.heart;
+function triggerKeyPress() {
+  if (motionOff.matches) return;
+  window.clearTimeout(pressTimer);
+  shortcutPill.classList.add("is-pressing");
+  pressTimer = window.setTimeout(() => {
+    shortcutPill.classList.remove("is-pressing");
+  }, 260);
+}
+
+function setShortcutPill(scenario) {
+  shortcutPill.style.setProperty("--tint", scenario.tint);
+  const keyNodes = scenario.keys.map(label => {
+    const kbd = document.createElement("kbd");
+    kbd.textContent = label;
+    return kbd;
+  });
+  keycapsEl.replaceChildren(...keyNodes);
+  shortcutLabel.textContent = scenario.label;
+  shortcutText.textContent = scenario.message;
   if (!motionOff.matches) {
-    bubble.animate([
+    shortcutPill.animate([
       { opacity: .45, translate: "0 -10px", scale: .96 },
       { opacity: 1, translate: "0 2px", scale: 1.015, offset: .7 },
       { opacity: 1, translate: "0 0", scale: 1 },
@@ -368,7 +365,7 @@ function activateScenario(index, { applyImmediately = false } = {}) {
   drag = undefined;
   demoCursor.hidden = true;
   setMode(scenario.mode);
-  setBubble(scenario);
+  setShortcutPill(scenario);
   sampleHint.textContent = scenario.hint;
 
   const defaultText = scenario.qrURL || scenario.textNode.textContent;
@@ -474,6 +471,7 @@ function animateCurrentSelection(returningToStart = false) {
     else schedule(advanceScenario, 2400);
     return;
   }
+  triggerKeyPress();
   const duration = shape.mode === "freehand" ? 860 : 680;
   const startTime = performance.now();
   demoCursor.hidden = false;
